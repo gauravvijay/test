@@ -4,29 +4,7 @@ import EventForm from "./EventForm";
 import ConditionPanel from "./ConditionPanel";
 
 export default function App() {
-  const [events, setEvents] = useState([
-    {
-      id: "1",
-      desc: "testing",
-      duration: 10,
-      dependency: "3",
-      dueDate: null,
-    },
-    {
-      id: "2",
-      desc: "dev",
-      duration: 20,
-      dependency: "1",
-      dueDate: null,
-    },
-    {
-      id: "3",
-      desc: "sit",
-      duration: 1,
-      dependency: "",
-      dueDate: "2026-04-30",
-    },
-  ]);
+  const [events, setEvents] = useState([]);
   const [conditions, setConditions] = useState([]);
 
   // Update event or condition logic
