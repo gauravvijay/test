@@ -1,64 +1,9 @@
+
 import React from "react";
 import dayjs from "dayjs";
+import { computeSchedule } from "./computeSchedule";
 
-function computeSchedule(events, conditions) {
-  // Map eventId to event
-  const eventMap = Object.fromEntries(events.map(e => [e.id, e]));
-  // Compute dependencies
-  const dependencies = {};
-  events.forEach(e => {
-    if (e.dependency) {
-      dependencies[e.id] = e.dependency;
-    }
-  });
-  // Compute earliest and latest start/finish for each event
-  const schedule = {};
-  // Helper: get earliest finish for an event
-  function getEarliestStart(eventId, visited = new Set()) {
-    if (visited.has(eventId)) return dayjs(); // cycle protection
-    visited.add(eventId);
-    const event = eventMap[eventId];
-    if (!event.dependency) return dayjs();
-    const dep = eventMap[event.dependency];
-    return getEarliestFinish(dep.id, visited).add(1, "day");
-  }
-  function getEarliestFinish(eventId, visited = new Set()) {
-    const event = eventMap[eventId];
-    return getEarliestStart(eventId, visited).add(event.duration, "day");
-  }
-  // Helper: get latest finish for an event
-  function getLatestFinish(eventId, visited = new Set()) {
-    if (visited.has(eventId)) return dayjs().add(30, "day"); // cycle protection
-    visited.add(eventId);
-    const event = eventMap[eventId];
-    // If event has a due date, that's the latest finish
-    if (event.dueDate) return dayjs(event.dueDate);
-    // Find all events that depend on this event
-    const dependents = events.filter(e => e.dependency === eventId);
-    if (dependents.length === 0) return dayjs().add(30, "day");
-    // The earliest of the latest starts of dependents
-    let min = null;
-    dependents.forEach(dep => {
-      const depLatest = getLatestStart(dep.id, visited);
-      if (!min || depLatest.isBefore(min)) min = depLatest;
-    });
-    return min;
-  }
-  function getLatestStart(eventId, visited = new Set()) {
-    const event = eventMap[eventId];
-    return getLatestFinish(eventId, visited).subtract(event.duration, "day");
-  }
-  events.forEach(e => {
-    schedule[e.id] = {
-      ...e,
-      earliestStart: getEarliestStart(e.id),
-      earliestFinish: getEarliestStart(e.id).add(e.duration, "day"),
-      latestStart: getLatestStart(e.id),
-      latestFinish: getLatestFinish(e.id),
-    };
-  });
-  return schedule;
-}
+// Export for test compatibility
 
 export default function GanttChart({ events, conditions }) {
   const schedule = computeSchedule(events, conditions);
@@ -71,7 +16,7 @@ export default function GanttChart({ events, conditions }) {
     if (!event) return null;
     let label = c.type === "dueDate"
       ? `Condition: ${event.desc} due date → ${c.state === "green" ? c.trueValue : c.falseValue}`
-      : `Condition: ${event.desc} dependency → ${events.find(e => e.id === (c.state === "green" ? c.trueValue : c.falseValue))?.desc || "?"}`;
+      : `Condition: ${event.desc} needs to finish before → ${events.find(e => e.id === (c.state === "green" ? c.trueValue : c.falseValue))?.desc || "?"}`;
     return (
       <div key={c.id} className="gantt-row gantt-row-condition">
         <div className="gantt-col-desc">{label}</div>
@@ -85,7 +30,7 @@ export default function GanttChart({ events, conditions }) {
   });
 
   return (
-    <div className="gantt-industrial">
+    <div style={{ background: "#fff", borderRadius: 10, boxShadow: "0 2px 16px #0001", padding: 24, marginTop: 0 }}>
       <h2 className="gantt-title">Gantt Chart</h2>
       <div className="gantt-table">
         <div className="gantt-header">
@@ -100,15 +45,15 @@ export default function GanttChart({ events, conditions }) {
             <div className="gantt-col-desc">{e.desc}</div>
             <div className="gantt-col-dur">{e.duration}d</div>
             <div className="gantt-col-timeline">
-              <div className="gantt-bar-industrial" style={{height: 16 + 4 * e.duration}}>
+              <div style={{height: 16 + 4 * e.duration, background: "#2563eb", borderRadius: 4, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600 }}>
                 <span className="gantt-bar-label">
                   {schedule[e.id].latestStart.format("YYYY-MM-DD")} → {schedule[e.id].latestFinish.format("YYYY-MM-DD")}
                 </span>
               </div>
             </div>
             <div className="gantt-col-meta">
-              {e.dependency && (
-                <span className="gantt-meta-dep">Depends on: {events.find(ev => ev.id === e.dependency)?.desc}</span>
+              {e.needsToFinishBefore && (
+                <span className="gantt-meta-dep">Needs to finish before: {events.find(ev => ev.id === e.needsToFinishBefore)?.desc}</span>
               )}
               {e.dueDate && (
                 <span className="gantt-meta-due">Due: {e.dueDate}</span>
